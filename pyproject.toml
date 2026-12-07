@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "contextkit-local"
+dynamic = ["version"]
+description = "Local-first project context inventories and budgets for AI coding agents"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+keywords = ["developer-tools", "context", "tokenizer", "coding-agents", "cli"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development",
+]
+
+[project.optional-dependencies]
+tokenizer = ["tokenizers"]
+
+[project.scripts]
+contextkit = "contextkit:main"
+
+[project.urls]
+Repository = "https://github.com/Alowsh800/contextkit"
+Issues = "https://github.com/Alowsh800/contextkit/issues"
+
+[tool.setuptools]
+py-modules = ["contextkit"]
+
+[tool.setuptools.dynamic]
+version = {attr = "contextkit.__version__"}
