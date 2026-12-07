@@ -16,6 +16,7 @@ TEXT = {'.py', '.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.html', '.css', '.
 MANIFESTS = {'package.json', 'pyproject.toml', 'requirements.txt', 'Cargo.toml', 'go.mod', 'Gemfile', 'composer.json', 'pom.xml', 'pubspec.yaml', 'Dockerfile', 'Makefile', 'AGENTS.md', 'CLAUDE.md'}
 SENSITIVE = re.compile(r'(^\.env(?:\.|$)|^id_(rsa|ed25519|ecdsa)(?:\.|$)|credential|secret|\.(pem|key|p12|pfx)$)', re.I)
 PATTERNS = {'private-key-marker': re.compile(r'-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----'), 'possible-literal-credential': re.compile(r'''(?im)\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*["']?\s*[:=]\s*["']([^"'\r\n]{12,})["']''')}
+__version__ = '0.1.0'
 MAX_SCAN = 256 * 1024
 MAX_TOKENIZE = 1024 * 1024
 
@@ -172,6 +173,7 @@ def markdown(report, agent='generic'):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--version', action='version', version=f'ContextKit {__version__}')
     parser.add_argument('directory', nargs='?', default='.')
     parser.add_argument('--limit', type=int, default=20)
     parser.add_argument('--json', action='store_true')
