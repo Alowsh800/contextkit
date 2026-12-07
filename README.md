@@ -8,6 +8,26 @@ ContextKit is a dependency-free, local-first Python CLI that inventories a proje
 
 Requires Python 3.10+ and optionally Git.
 
+### Install as a terminal command
+
+With [pipx](https://pipx.pypa.io/) and Git installed:
+
+```sh
+pipx install 'git+https://github.com/Alowsh800/contextkit.git'
+contextkit --version
+contextkit /path/to/project --agent claude --budget 8000
+```
+
+To install with the optional tokenizer dependency:
+
+```sh
+pipx install 'contextkit-local[tokenizer] @ git+https://github.com/Alowsh800/contextkit.git'
+```
+
+Alternatively, install in an activated Python virtual environment using `python -m pip install 'git+https://github.com/Alowsh800/contextkit.git'`. The distribution is named `contextkit-local`, and the installed command is `contextkit`. This project is not currently published on PyPI.
+
+### Run from source
+
 ```sh
 git clone https://github.com/Alowsh800/contextkit.git
 cd contextkit
