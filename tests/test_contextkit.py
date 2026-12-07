@@ -43,6 +43,19 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(report['warnings'][0]['kind'], 'sensitive-filename')
         self.assertNotIn('example-value', json.dumps(report))
 
+    def test_sensitive_directory_excluded_from_content_reads(self):
+        self.put('secrets/nested/config.json', 'private fixture')
+        self.put('.env.d/settings.py', 'private fixture')
+        self.put('src/keep.py', 'public fixture')
+        seen = []
+        report = inspect(self.root, scan_secrets=True,
+                         token_counter=lambda text: seen.append(text) or 1)
+        self.assertEqual(seen, ['public fixture'])
+        self.assertEqual(report['files'], 1)
+        self.assertEqual(report['skipped']['sensitive'], 2)
+        self.assertEqual({w['path'] for w in report['warnings']},
+                         {'secrets/nested/config.json', '.env.d/settings.py'})
+
     def test_opt_in_and_redaction(self):
         fixture = 'test-placeholder-12345'
         self.put('app.py', f'api_key = "{fixture}"')
