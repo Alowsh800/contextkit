@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
-from contextkit import inspect, main, markdown
+from contextkit import inspect, main, markdown, load_token_counter
 
 
 class ContextTests(unittest.TestCase):
@@ -126,6 +126,42 @@ class ContextTests(unittest.TestCase):
         report = json.loads(out.getvalue())
         self.assertEqual(report['budget_plan']['estimated_tokens'], 1)
         self.assertIn('## Suggested starter files', markdown(report))
+
+    def test_tokenizer_budget_and_fallback(self):
+        self.put('a.py', 'one two three')
+        self.put('b.py', 'x' * (1024 * 1024 + 1))
+        report = inspect(self.root, budget=3, token_counter=lambda text: len(text.split()))
+        self.assertEqual(report['token_counting']['tokenized_files'], 1)
+        self.assertEqual(report['token_counting']['fallback_files'], 1)
+        self.assertEqual(report['budget_plan']['selected'][0]['path'], 'a.py')
+        self.assertEqual(report['budget_plan']['estimated_tokens'], 3)
+
+    def test_tokenizer_never_reads_excluded_sensitive_file(self):
+        self.put('.env.local', 'example-value')
+        self.put('keep.py', 'hello')
+        seen = []
+        inspect(self.root, token_counter=lambda text: seen.append(text) or 1)
+        self.assertEqual(seen, ['hello'])
+
+    def test_claude_report(self):
+        self.put('a.py', 'x')
+        report = inspect(self.root)
+        self.assertIn('Claude Code workflow', markdown(report, 'claude'))
+        self.assertNotIn('Claude Code workflow', markdown(report))
+
+    def test_local_tokenizer_integration(self):
+        try:
+            from tokenizers import Tokenizer
+            from tokenizers.models import WordLevel
+            from tokenizers.pre_tokenizers import Whitespace
+        except ImportError:
+            self.skipTest('Optional tokenizers package unavailable')
+        tokenizer = Tokenizer(WordLevel({'[UNK]': 0, 'hello': 1, 'world': 2}, unk_token='[UNK]'))
+        tokenizer.pre_tokenizer = Whitespace()
+        tokenizer.enable_truncation(max_length=1)
+        tokenizer.save(str(self.root / 'tokenizer.json'))
+        counter = load_token_counter(self.root / 'tokenizer.json')
+        self.assertEqual(counter('hello world'), 2)
 
 if __name__ == '__main__':
     unittest.main()
