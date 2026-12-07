@@ -28,6 +28,23 @@ python3 contextkit.py /path/to/project --budget 8000 --limit 25 --exclude 'gener
 
 The planner prioritizes recognized manifests, then README files, then smaller candidate files. It skips files that would exceed the estimated remaining budget, and selects at most `--limit` files. This is an approximate source-file budget, not a guarantee of total model context usage. Leave room for instructions, tool results, and conversation history. Review relevance manually. Exclusion patterns are case-sensitive globs against relative paths; `*` can match across directory separators. Repeat `--exclude` for additional patterns.
 
+### Claude Code report and optional local tokenizer
+
+Generate a Claude-oriented project inventory without modifying existing instructions:
+
+```sh
+python3 contextkit.py /path/to/project --agent claude --budget 8000
+```
+
+For counts from a compatible tokenizer you already have locally, install the optional dependency and provide its JSON file:
+
+```sh
+python3 -m pip install tokenizers
+python3 contextkit.py /path/to/project --tokenizer-file /path/to/tokenizer.json --budget 8000
+```
+
+ContextKit loads the tokenizer locally, disables padding and truncation, and counts source text without added special tokens. No model assets are downloaded by ContextKit. The optional dependency installation may require internet access. Files over 1 MiB, invalid UTF-8, binary-like files, and files that cannot be tokenized fall back to the byte-based estimate. Reports identify the fallback count. Tokenizer-specific counts are **not Claude token counts** unless the supplied tokenizer actually matches Claude's model; they also exclude prompt framing, tool output, and conversation history. Tokenization reads eligible source contents locally but does not include them in reports. Existing CLAUDE.md files are not edited.
+
 Machine-readable output and optional local privacy checks:
 
 ```sh
@@ -66,7 +83,7 @@ Rough full-source token estimate: 3800 (bytes / 4, not model-specific)
 
 ## Privacy and limitations
 
-Reports contain paths and sizes, not source contents or matched credentials. Filenames themselves may contain sensitive information: review before sharing. The optional scan is heuristic, limited to supported text files up to 256 KiB, and is not a substitute for a dedicated secret scanner. It may miss credentials or flag harmless placeholders. Sensitive filenames are excluded from content scans. Git mode respects standard ignore rules for untracked files; tracked files may still appear. Non-Git fallback applies built-in and explicitly supplied exclusions, not arbitrary ignore files. Token estimates use bytes divided by four, not a tokenizer, and may differ substantially from actual model usage. ContextKit currently inventories files and identifies manifests; it does not parse dependency graphs, summarize code semantics, or directly change agent usage limits. No token savings are guaranteed.
+Reports contain paths and sizes, not source contents or matched credentials. Filenames themselves may contain sensitive information: review before sharing. The optional scan is heuristic, limited to supported text files up to 256 KiB, and is not a substitute for a dedicated secret scanner. It may miss credentials or flag harmless placeholders. Sensitive filenames are excluded from content scans. Git mode respects standard ignore rules for untracked files; tracked files may still appear. Non-Git fallback applies built-in and explicitly supplied exclusions, not arbitrary ignore files. Default token estimates use bytes divided by four and may differ substantially from actual model usage. Optional local tokenizer counts apply only to eligible files and can fall back to estimates. ContextKit currently inventories files and identifies manifests; it does not parse dependency graphs, summarize code semantics, or directly change agent usage limits. No token savings are guaranteed.
 
 ## Tests
 
@@ -76,7 +93,6 @@ python3 -m unittest discover -s tests -v
 
 ## Roadmap
 
-- Optional tokenizer-specific estimates
 - Dependency summaries from supported manifests
 - More compact agent-specific report formats
 
