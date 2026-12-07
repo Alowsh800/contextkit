@@ -20,6 +20,14 @@ Export a context brief:
 python3 contextkit.py /path/to/project --limit 15 > context-report.md
 ```
 
+Plan a smaller starter context and exclude generated or irrelevant files:
+
+```sh
+python3 contextkit.py /path/to/project --budget 8000 --limit 25 --exclude 'generated/*' --exclude '*.lock'
+```
+
+The planner prioritizes recognized manifests, then README files, then smaller candidate files. It skips files that would exceed the estimated remaining budget, and selects at most `--limit` files. This is an approximate source-file budget, not a guarantee of total model context usage. Leave room for instructions, tool results, and conversation history. Review relevance manually. Exclusion patterns are case-sensitive globs against relative paths; `*` can match across directory separators. Repeat `--exclude` for additional patterns.
+
 Machine-readable output and optional local privacy checks:
 
 ```sh
@@ -32,6 +40,8 @@ Review the report before sharing it with Claude Code, Cursor, Codex, or another 
 ## Features
 
 - Rank candidate source files by size and approximate token cost.
+- Suggest a bounded starter file list under an estimated source-token budget.
+- Apply repeatable custom path exclusions.
 - Identify common project manifests and agent instruction files.
 - Ignore common dependency, cache and build directories.
 - Use Git's tracked and non-ignored untracked files when run at a Git repository root with Git installed.
@@ -56,7 +66,7 @@ Rough full-source token estimate: 3800 (bytes / 4, not model-specific)
 
 ## Privacy and limitations
 
-Reports contain paths and sizes, not source contents or matched credentials. Filenames themselves may contain sensitive information: review before sharing. The optional scan is heuristic, limited to supported text files up to 256 KiB, and is not a substitute for a dedicated secret scanner. It may miss credentials or flag harmless placeholders. Sensitive filenames are excluded from content scans. Git mode respects standard ignore rules for untracked files; tracked files may still appear. Non-Git fallback only applies built-in exclusions, not arbitrary ignore files. Token estimates use bytes divided by four, not a tokenizer, and may differ substantially from actual model usage. ContextKit currently inventories files and identifies manifests; it does not parse dependency graphs, summarize code semantics, or directly change agent usage limits. No token savings are guaranteed.
+Reports contain paths and sizes, not source contents or matched credentials. Filenames themselves may contain sensitive information: review before sharing. The optional scan is heuristic, limited to supported text files up to 256 KiB, and is not a substitute for a dedicated secret scanner. It may miss credentials or flag harmless placeholders. Sensitive filenames are excluded from content scans. Git mode respects standard ignore rules for untracked files; tracked files may still appear. Non-Git fallback applies built-in and explicitly supplied exclusions, not arbitrary ignore files. Token estimates use bytes divided by four, not a tokenizer, and may differ substantially from actual model usage. ContextKit currently inventories files and identifies manifests; it does not parse dependency graphs, summarize code semantics, or directly change agent usage limits. No token savings are guaranteed.
 
 ## Tests
 
@@ -66,7 +76,6 @@ python3 -m unittest discover -s tests -v
 
 ## Roadmap
 
-- Configurable exclusion patterns and context budgets
 - Optional tokenizer-specific estimates
 - Dependency summaries from supported manifests
 - More compact agent-specific report formats
