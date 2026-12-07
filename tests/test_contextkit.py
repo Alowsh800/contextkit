@@ -84,7 +84,48 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(json.loads(out.getvalue())['files'], 1)
 
 
-undefined
+    def test_budget_prioritizes_manifests(self):
+        self.put('package.json', 'x' * 12)
+        self.put('README.md', 'x' * 8)
+        self.put('src/a.py', 'x' * 4)
+        self.put('src/large.py', 'x' * 80)
+        plan = inspect(self.root, budget=5)['budget_plan']
+        self.assertEqual([f['path'] for f in plan['selected']], ['package.json', 'README.md'])
+        self.assertEqual(plan['estimated_tokens'], 5)
+        self.assertEqual(plan['remaining'], 0)
+        self.assertEqual(plan['omitted_files'], 2)
+
+    def test_budget_limit_and_oversized_manifest(self):
+        self.put('package.json', 'x' * 100)
+        self.put('a.py', 'x' * 4)
+        self.put('b.py', 'x' * 8)
+        plan = inspect(self.root, limit=1, budget=10)['budget_plan']
+        self.assertEqual([f['path'] for f in plan['selected']], ['a.py'])
+        self.assertEqual(plan['remaining'], 9)
+
+    def test_custom_exclusions(self):
+        self.put('generated/nested/a.py', 'x')
+        self.put('a.json', '{}')
+        self.put('keep.py', 'x')
+        report = inspect(self.root, exclude=['generated/*', '*.json'])
+        self.assertEqual(report['files'], 1)
+        self.assertEqual(report['skipped']['custom-excluded'], 2)
+
+    def test_invalid_budget(self):
+        for value in (0, -1, 100000001, 1.5):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    inspect(self.root, budget=value)
+
+    def test_budget_cli_and_markdown(self):
+        self.put('a.py', 'x' * 4)
+        self.put('b.py', 'x' * 8)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(main([str(self.root), '--budget', '2', '--exclude', 'b.py', '--json']), 0)
+        report = json.loads(out.getvalue())
+        self.assertEqual(report['budget_plan']['estimated_tokens'], 1)
+        self.assertIn('## Suggested starter files', markdown(report))
 
 if __name__ == '__main__':
     unittest.main()
