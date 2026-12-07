@@ -2,6 +2,7 @@
 """Build a compact, local-only inventory for AI coding agents."""
 import argparse
 from collections import Counter
+from fnmatch import fnmatchcase
 import json
 import os
 from pathlib import Path
@@ -29,12 +30,33 @@ def candidates(root):
     return 'walk', sorted(paths)
 
 
-def inspect(root, limit=20, scan_secrets=False):
+def budget_plan(files, manifests, budget, limit):
+    """Choose a bounded starter list; relevance is not inferred from source."""
+    priority = set(manifests)
+    ordered = sorted(files, key=lambda f: (
+        0 if f['path'] in priority else
+        1 if Path(f['path']).name.lower().startswith('readme') else 2,
+        f['rough_tokens'], f['path']))
+    selected, used = [], 0
+    for file in ordered:
+        cost = file['rough_tokens']
+        if len(selected) >= limit:
+            break
+        if cost and used + cost <= budget:
+            selected.append(file)
+            used += cost
+    return {'budget': budget, 'estimated_tokens': used, 'remaining': budget - used,
+            'selected': selected, 'omitted_files': len(files) - len(selected)}
+
+
+def inspect(root, limit=20, scan_secrets=False, budget=None, exclude=()):
     root = Path(root).resolve()
     if not root.is_dir():
         raise ValueError('Expected a project directory.')
     if not 1 <= limit <= 200:
         raise ValueError('Limit must be between 1 and 200.')
+    if budget is not None and (not isinstance(budget, int) or not 1 <= budget <= 100_000_000):
+        raise ValueError('Budget must be between 1 and 100000000 tokens.')
     mode, paths = candidates(root)
     files, warnings, manifests = [], [], []
     skipped = Counter()
@@ -42,6 +64,9 @@ def inspect(root, limit=20, scan_secrets=False):
         rel = Path(name)
         if rel.is_absolute() or '..' in rel.parts or any(p in EXCLUDE for p in rel.parts):
             skipped['excluded'] += 1
+            continue
+        if any(fnmatchcase(rel.as_posix(), pattern) for pattern in exclude):
+            skipped['custom-excluded'] += 1
             continue
         if SENSITIVE.search(rel.name):
             warnings.append({'path': name, 'kind': 'sensitive-filename'})
@@ -74,7 +99,10 @@ def inspect(root, limit=20, scan_secrets=False):
         except (OSError, RuntimeError, ValueError):
             skipped['unreadable'] += 1
     files.sort(key=lambda f: (-f['bytes'], f['path']))
-    return {'inventory_mode': mode, 'files': len(files), 'rough_tokens': sum(f['rough_tokens'] for f in files), 'extensions': dict(sorted(Counter(Path(f['path']).suffix or '(none)' for f in files).items())), 'manifests': sorted(manifests), 'largest_files': files[:limit], 'warnings': sorted(warnings, key=lambda w: (w['path'], w['kind'])), 'skipped': dict(sorted(skipped.items()))}
+    report = {'inventory_mode': mode, 'files': len(files), 'rough_tokens': sum(f['rough_tokens'] for f in files), 'extensions': dict(sorted(Counter(Path(f['path']).suffix or '(none)' for f in files).items())), 'manifests': sorted(manifests), 'largest_files': files[:limit], 'warnings': sorted(warnings, key=lambda w: (w['path'], w['kind'])), 'skipped': dict(sorted(skipped.items()))}
+    if budget is not None:
+        report['budget_plan'] = budget_plan(files, manifests, budget, limit)
+    return report
 
 
 def markdown(report):
@@ -83,6 +111,13 @@ def markdown(report):
     lines.extend('- ' + json.dumps(p) for p in report['manifests'])
     lines.extend(['', '## Largest context candidates'])
     lines.extend(f"- {json.dumps(f['path'])}: ~{f['rough_tokens']} tokens" for f in report['largest_files'])
+    if 'budget_plan' in report:
+        plan = report['budget_plan']
+        lines.extend(['', '## Suggested starter files',
+                      f"Estimated source tokens: {plan['estimated_tokens']} / {plan['budget']}",
+                      f"Not selected: {plan['omitted_files']} candidate files"])
+        lines.extend(f"- {json.dumps(f['path'])}: ~{f['rough_tokens']} tokens" for f in plan['selected'])
+        lines.append('Heuristic only: prioritize files relevant to your task and reserve room for prompts and tool output.')
     lines.extend(['', '## Local privacy warnings'])
     lines.extend(f"- {w['kind']}: {json.dumps(w['path'])}" for w in report['warnings'])
     lines.extend(['', '## Suggested agent instructions', '- Read relevant files on demand; avoid loading the entire repository.', '- Inspect manifests before changing dependencies.', '- Do not read or transmit credentials; review warning paths locally.', '- Run relevant project tests before claiming completion.', '', 'Inventory only: filenames may themselves contain sensitive information. Review before sharing.'])
@@ -94,11 +129,16 @@ def main(argv=None):
     parser.add_argument('directory', nargs='?', default='.')
     parser.add_argument('--limit', type=int, default=20)
     parser.add_argument('--json', action='store_true')
+    parser.add_argument('--budget', type=int, help='Estimated source-token budget for a suggested starter list.')
+    parser.add_argument('--exclude', action='append', default=[], metavar='GLOB', help='Exclude paths by case-sensitive glob (repeatable).')
     parser.add_argument('--scan-secrets', action='store_true', help='Opt in to limited local credential-pattern checks; never print matched values.')
     args = parser.parse_args(argv)
     try:
-        report = inspect(args.directory, args.limit, args.scan_secrets)
-    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        report = inspect(args.directory, args.limit, args.scan_secrets, args.budget, args.exclude)
+    except ValueError as exc:
+        print(f'ContextKit: {exc}', file=sys.stderr)
+        return 2
+    except (OSError, subprocess.CalledProcessError) as exc:
         print(f'ContextKit: {type(exc).__name__}; check the directory and Git installation.', file=sys.stderr)
         return 2
     print(json.dumps(report, indent=2) if args.json else markdown(report), end='\n' if args.json else '')
