@@ -89,7 +89,7 @@ def inspect(root, limit=20, scan_secrets=False, budget=None, exclude=(), token_c
         if any(fnmatchcase(rel.as_posix(), pattern) for pattern in exclude):
             skipped['custom-excluded'] += 1
             continue
-        if SENSITIVE.search(rel.name):
+        if any(SENSITIVE.search(part) for part in rel.parts):
             warnings.append({'path': name, 'kind': 'sensitive-filename'})
             skipped['sensitive'] += 1
             continue
