@@ -84,5 +84,7 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(json.loads(out.getvalue())['files'], 1)
 
 
+undefined
+
 if __name__ == '__main__':
     unittest.main()
