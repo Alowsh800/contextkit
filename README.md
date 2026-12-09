@@ -74,6 +74,14 @@ python3 contextkit.py /path/to/project --scan-secrets
 
 Review the report before sharing it with Claude Code, Cursor, Codex, or another tool. It does not modify existing agent instructions.
 
+### Terminal dashboard
+
+```sh
+contextkit /path/to/project --dashboard --budget 8000
+```
+
+The opt-in dashboard shows inventory totals, budget utilization, recommended files and local privacy warnings. Without a budget it shows the largest candidates instead. It uses plain ASCII text, no terminal control sequences or additional dependencies, and works when redirected to a file. Paths are escaped; review them before sharing. The dashboard is not interactive and cannot be combined with `--json`. Markdown remains the default output.
+
 ## Features
 
 - Rank candidate source files by size and approximate token cost.
