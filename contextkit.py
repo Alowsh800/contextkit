@@ -171,12 +171,47 @@ def markdown(report, agent='generic'):
     return '\n'.join(lines) + '\n'
 
 
+def dashboard(report):
+    """Render a plain-text terminal dashboard; escape all untrusted paths."""
+    counts = report.get('token_counting')
+    total = counts['total'] if counts else report['rough_tokens']
+    method = 'local tokenizer + fallback' if counts else 'bytes / 4 estimate'
+    lines = ['CONTEXT / KIT', 'Local project inventory', '=' * 48,
+             f"Candidates: {report['files']:,}  |  Mode: {report['inventory_mode']}",
+             f"Source tokens: {total:,} ({method})"]
+    if counts:
+        lines.append(f"Tokenizer fallback files: {counts['fallback_files']}")
+    plan = report.get('budget_plan')
+    if plan:
+        used, budget = plan['estimated_tokens'], plan['budget']
+        filled = 20 * used // budget
+        lines.extend(['', 'CONTEXT BUDGET',
+                      f"[{'#' * filled}{'.' * (20 - filled)}] {used:,} / {budget:,}",
+                      f"Remaining: {plan['remaining']:,}  |  Not selected: {plan['omitted_files']}",
+                      '', 'RECOMMENDED CONTEXT'])
+        files = plan['selected']
+    else:
+        lines.extend(['', 'No budget set; use --budget to plan starter files.',
+                      '', 'LARGEST CANDIDATES'])
+        files = report['largest_files']
+    lines.extend(f"  {file_cost(f):>10,}  {json.dumps(f['path'])}" for f in files)
+    if not files:
+        lines.append('  (none)')
+    lines.extend(['', 'LOCAL PRIVACY', f"Warnings: {len(report['warnings'])}"])
+    lines.extend(f"  {w['kind']}: {json.dumps(w['path'])}" for w in report['warnings'])
+    lines.extend(['', 'Heuristic inventory only; review paths before sharing.',
+                  'Reserve context for prompts and tool output.'])
+    return '\n'.join(lines) + '\n'
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--version', action='version', version=f'ContextKit {__version__}')
     parser.add_argument('directory', nargs='?', default='.')
     parser.add_argument('--limit', type=int, default=20)
-    parser.add_argument('--json', action='store_true')
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument('--json', action='store_true')
+    output.add_argument('--dashboard', action='store_true', help='Plain-text terminal dashboard.')
     parser.add_argument('--agent', choices=['generic', 'claude'], default='generic', help='Markdown report format.')
     parser.add_argument('--tokenizer-file', type=Path, help='Optional local tokenizer.json; reads eligible source files locally.')
     parser.add_argument('--budget', type=int, help='Estimated source-token budget for a suggested starter list.')
@@ -192,7 +227,10 @@ def main(argv=None):
     except (OSError, subprocess.CalledProcessError) as exc:
         print(f'ContextKit: {type(exc).__name__}; check the directory and Git installation.', file=sys.stderr)
         return 2
-    print(json.dumps(report, indent=2) if args.json else markdown(report, args.agent), end='\n' if args.json else '')
+    if args.dashboard:
+        print(dashboard(report), end='')
+    else:
+        print(json.dumps(report, indent=2) if args.json else markdown(report, args.agent), end='\n' if args.json else '')
     return 0
 
 
