@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
-from contextkit import inspect, main, markdown, load_token_counter
+from contextkit import inspect, main, markdown, load_token_counter, dashboard
 
 
 class ContextTests(unittest.TestCase):
@@ -19,6 +19,23 @@ class ContextTests(unittest.TestCase):
         target = self.root / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding='utf-8')
+
+    def test_dashboard_inventory_notes_and_budget_percentage(self):
+        self.put('a.py', 'x' * 4)
+        self.put('photo.png', 'x')
+        self.put('.env.local', 'private fixture')
+        output = dashboard(inspect(self.root, budget=4))
+        self.assertIn('1 / 4 tokens (25.0% used)', output)
+        self.assertIn('unsupported: 1', output)
+        self.assertIn('sensitive: 1', output)
+        self.assertIn('events, not unique files', output)
+        self.assertNotIn('private fixture', output)
+        self.assertNotIn(chr(27), output)
+
+    def test_dashboard_empty_inventory_notes(self):
+        output = dashboard(inspect(self.root, budget=4))
+        self.assertIn('0 / 4 tokens (0.0% used)', output)
+        self.assertIn('No recorded skip or fallback events.', output)
 
     def test_inventory_and_order(self):
         self.put('a.py', 'x' * 16)
