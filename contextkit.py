@@ -181,12 +181,18 @@ def dashboard(report):
              f"Source tokens: {total:,} ({method})"]
     if counts:
         lines.append(f"Tokenizer fallback files: {counts['fallback_files']}")
+    skipped = report.get('skipped', {})
+    lines.extend(['', 'INVENTORY NOTES'])
+    lines.extend(f"  {reason}: {count:,}" for reason, count in sorted(skipped.items()))
+    if not skipped:
+        lines.append('  No recorded skip or fallback events.')
+    lines.append('  Counts are events, not unique files; ignored directories may be absent.')
     plan = report.get('budget_plan')
     if plan:
         used, budget = plan['estimated_tokens'], plan['budget']
         filled = 20 * used // budget
         lines.extend(['', 'CONTEXT BUDGET',
-                      f"[{'#' * filled}{'.' * (20 - filled)}] {used:,} / {budget:,}",
+                      f"[{'#' * filled}{'.' * (20 - filled)}] {used:,} / {budget:,} tokens ({100 * used / budget:.1f}% used)",
                       f"Remaining: {plan['remaining']:,}  |  Not selected: {plan['omitted_files']}",
                       '', 'RECOMMENDED CONTEXT'])
         files = plan['selected']
