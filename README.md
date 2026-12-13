@@ -80,7 +80,7 @@ Review the report before sharing it with Claude Code, Cursor, Codex, or another 
 contextkit /path/to/project --dashboard --budget 8000
 ```
 
-The opt-in dashboard shows inventory totals, budget utilization, recommended files and local privacy warnings. Without a budget it shows the largest candidates instead. It uses plain ASCII text, no terminal control sequences or additional dependencies, and works when redirected to a file. Paths are escaped; review them before sharing. The dashboard is not interactive and cannot be combined with `--json`. Markdown remains the default output.
+The opt-in dashboard shows inventory totals, budget utilization (including a numeric percentage), recommended files and local privacy warnings. Inventory notes show recorded skip and fallback events, not unique skipped files; ignored directories may not be enumerated. Without a budget it shows the largest candidates instead. It uses plain ASCII text, no terminal control sequences or additional dependencies, and works when redirected to a file. Paths are escaped; review them before sharing. The dashboard is not interactive and cannot be combined with `--json`. Markdown remains the default output.
 
 ## Features
 
