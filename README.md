@@ -126,7 +126,14 @@ python3 -m unittest discover -s tests -v
 
 ## Contributing
 
-Reproducible bug reports, privacy improvements and tested changes are welcome. This initial version was developed with AI assistance.
+Reproducible bug reports, privacy improvements and tested changes are welcome. This project was developed with AI assistance.
+
+## Acknowledgments
+
+- **Alowsh800** — project creator and maintainer.
+- **ChatGPT (OpenAI)** — AI-assisted development, terminal dashboard design, tests, documentation and maintenance.
+
+This acknowledgment credits the AI tool used in development; it does not imply official OpenAI sponsorship, affiliation or endorsement.
 
 ## License
 
