@@ -20,7 +20,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-tokenizer = ["tokenizers"]
+tokenizer = ["tokenizers<1"]
 
 [project.scripts]
 contextkit = "contextkit:main"
